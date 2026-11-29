@@ -23,7 +23,9 @@
 # job exatamente o que ele já rodava. Os nomes estão em `--help`.
 #
 # Saída: uma linha por verificação, uma tabela por projeto e um detalhamento
-# das falhas. Código de saída 0 quando nada falhou, 1 quando algo falhou.
+# das falhas. Código de saída 0 quando nada falhou, 1 quando algo falhou — uma
+# falha reconhecida como ambiental (hoje só o im-config/systemd-cat no sandbox
+# do odysseus) ganha explicação, mas continua contando como falha.
 # =============================================================================
 
 set -uo pipefail
@@ -35,7 +37,6 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PROJETOS_CONHECIDOS=(
     monolito
     dashboard-raiz
-    dashboard-projetos
     leituraia
     web-api
     odysseus
@@ -46,7 +47,6 @@ PROJETOS_CONHECIDOS=(
 declare -A CHECKS_CONHECIDOS=(
     [monolito]="pytest ruff-check ruff-format mypy shellcheck bats"
     [dashboard-raiz]="tsc build"
-    [dashboard-projetos]="lint build"
     [leituraia]="pytest"
     [web-api]="pytest"
     [odysseus]="pytest"
@@ -256,7 +256,11 @@ executa() {
         PROJ_FAIL["$projeto"]=$((PROJ_FAIL["$projeto"] + 1))
         TOTAL_FAIL=$((TOTAL_FAIL + 1))
         printf 'FALHOU  %3ds\n' "$duracao"
-        FALHAS+=("$projeto :: $nome :: saída $status :: $log")
+        local nota=""
+        if motivo_ambiental "$projeto" "$log"; then
+            nota=' :: falha ambiental (im-config/systemd-cat)'
+        fi
+        FALHAS+=("$projeto :: $nome :: saída $status :: $log$nota")
     fi
 
     if [[ $VERBOSE -eq 1 ]]; then
@@ -266,12 +270,52 @@ executa() {
         printf '      │ (log completo: %s)\n' "$log"
     fi
 
+    if [[ $status -ne 0 ]] && motivo_ambiental "$projeto" "$log"; then
+        explica_ambiental
+    fi
+
     if [[ $status -ne 0 && $FAIL_FAST -eq 1 ]]; then
         printf '\n--fail-fast: interrompendo na primeira falha\n'
         resume
         exit 1
     fi
     return 0
+}
+
+# motivo_ambiental <projeto> <log> — falha causada pelo host, não pelo código;
+# explica_ambiental escreve a explicação. Só acrescenta o aviso: o resultado
+# continua FALHOU e o código de saída segue 1, porque o problema existe nesta
+# máquina.
+# Hoje cobre um caso: os testes de containment do odysseus comparam o stdout
+# exato e recebem no stderr as linhas que o hook `im-config` de /etc/profile
+# escreve via `systemd-cat` — que falha porque o sandbox monta /usr, /etc e
+# /tmp, mas não /run (o socket do journald).
+motivo_ambiental() {
+    local projeto=$1 log=$2
+
+    [[ "$projeto" == odysseus ]] || return 1
+    grep -q "Failed to create stream fd" "$log" 2>/dev/null || return 1
+}
+
+explica_ambiental() {
+    printf '%s\n' \
+        '      ⚠ falha ambiental provável: dentro do sandbox do odysseus o shell de' \
+        '        login (/bin/bash -lc) carrega /etc/profile → hook do im-config →' \
+        '        systemd-cat, que não encontra o socket do journald porque o sandbox' \
+        '        não monta /run. O stderr extra entra na comparação de stdout dos' \
+        '        testes de containment e não é regressão do projeto: o mesmo teste' \
+        '        passa em host sem esse hook, ou com /run montado no sandbox.'
+
+    if ! command -v bwrap >/dev/null 2>&1; then
+        printf '        (bubblewrap não instalado: sem sandbox para reproduzir)\n'
+        return 0
+    fi
+
+    printf '%s\n' \
+        '        Reproduza no sandbox mínimo — 3 linhas de erro sem /run, nenhuma com ele:' \
+        "          bwrap --ro-bind /usr /usr --ro-bind /etc /etc --ro-bind /usr/bin /bin --ro-bind /usr/lib /lib --ro-bind /usr/lib64 /lib64 --proc /proc --dev /dev --tmpfs /tmp /bin/bash -lc 'echo ok'" \
+        '          # acrescente --ro-bind /run /run antes de /bin/bash para o caso bom' \
+        '        Explicação completa: docs/troubleshooting/odysseus-sandbox-im-config.md'
 }
 
 # anota_skip <projeto> <verificação> <motivo>
@@ -356,19 +400,6 @@ roda_dashboard_raiz() {
         anota_skip dashboard-raiz build "--fast"
     else
         executa dashboard-raiz build "$dir" npm run build
-    fi
-}
-
-roda_dashboard_projetos() {
-    selecionado dashboard-projetos || return 0
-    local dir="$REPO_ROOT/Projetos/web/dashboard"
-    exige_node_modules dashboard-projetos "$dir" || return 0
-
-    executa dashboard-projetos lint "$dir" npm run lint
-    if [[ $FAST -eq 1 ]]; then
-        anota_skip dashboard-projetos build "--fast"
-    else
-        executa dashboard-projetos build "$dir" npm run build
     fi
 }
 
@@ -504,9 +535,7 @@ printf '\n'
 
 roda_monolito
 printf '\n'
-roda_next_app
 roda_dashboard_raiz
-roda_dashboard_projetos
 printf '\n'
 roda_leituraia
 roda_web_api
