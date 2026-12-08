@@ -11,8 +11,8 @@
 ├── 🏫 Education module (lesson plans, BNCC, assessments, calendar)
 ├── 🔧 Optional OpenVINO (Intel local inference)
 ├── 🔢 BitNet (ultra-efficient 1-bit LLM on CPU)
-├── 🧪 802 tests — full suite
-├── 📡 58+ REST endpoints
+├── 🧪 Full test suite (pytest)
+├── 📡 61 REST endpoints
 └── 🐳 13 orchestrated Docker services
 ```
 
@@ -83,7 +83,7 @@ FastAPI(lifespan=lifespan)
     │   └─ logger.info()    — Initialization log      │
     │                                                 │
     ├── Application running (yield)                   │
-    │   • 58+ REST endpoints                          │
+    │   • 61 REST endpoints                           │
     │   • 8 AI providers                              │
     │   • SSE streaming, audio, RAG, education        │
     │                                                 │
@@ -346,6 +346,8 @@ docker compose --profile all up -d
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | `GET` | `/api/health` | Health check (Qdrant, Ollama) |
+| `GET` | `/api/health/live` | Health check (liveness — only checks whether the process responds) |
+| `GET` | `/api/health/ready` | Health check (readiness — checks external dependencies) |
 | `GET` | `/api/providers` | List configured providers |
 | `GET` | `/api/agents` | List specialized agents |
 | `POST` | `/api/chat` | AI Chat (intelligent routing) |
@@ -361,6 +363,9 @@ docker compose --profile all up -d
 | `POST` | `/api/audio/effects` | Process audio |
 | `POST` | `/api/audio/mic/create` | Create virtual microphone |
 | `POST` | `/api/audio/mic/remove` | Remove virtual microphone |
+| `GET` | `/api/audio/mic/status` | Virtual microphone status |
+| `GET` | `/api/audio/metrics` | Audio Prometheus metrics |
+| `GET` | `/api/audio/config` | Audio module configuration |
 
 ### v2 — SSE Chat (Coraci)
 
@@ -413,6 +418,17 @@ docker compose --profile all up -d
 | `GET` | `/api/v2/education/calendar` | List events |
 | `DELETE` | `/api/v2/education/calendar/{id}` | Delete event |
 
+### v2 — Education — Material generation
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `POST` | `/api/v2/education/generate` | Generate educational material |
+| `GET` | `/api/v2/education/materials` | List generated materials |
+| `POST` | `/api/v2/education/materials/{kind}/{material_id}/review` | Review material |
+| `GET` | `/api/v2/education/tools` | List generation tools |
+| `GET` | `/api/v2/education/materials/presentation/{material_id}/checks` | Presentation quality checks |
+| `GET` | `/api/v2/education/materials/presentation/{material_id}/export/{file_format}` | Export presentation (html or pptx) |
+
 ---
 
 ## Tests
@@ -426,7 +442,7 @@ python3 -m pytest tests/test_openvino_module.py -v
 python3 -m pytest tests/test_education_module.py -v
 python3 -m pytest tests/test_bitnet_provider.py -v
 python3 -m pytest tests/test_api_v2_chat.py -v
-python3 -m pytest tests/test_e2e_monolito.py -v  # E2E tests covering 57+ routes
+python3 -m pytest tests/test_e2e_monolito.py -v  # E2E tests covering the main routes
 
 # With coverage
 python3 -m pytest tests/ --cov=ai,api,src --cov-report=term-missing
@@ -435,7 +451,9 @@ python3 -m pytest tests/ --cov=ai,api,src --cov-report=term-missing
 docker compose --profile test up
 ```
 
-### Current suite: **802 tests** (`pytest --collect-only`)
+### Current suite: check the count with `pytest --collect-only`
+
+> **Note (2026-12-04):** collection measured 857 tests in this environment (core dependencies installed); the count varies with the optional dependencies installed, so no exact number is fixed here. The previous value (802) was outdated.
 
 The repository holds more than one project; [`scripts/test_all.sh`](scripts/test_all.sh)
 runs the whole matrix in one command:

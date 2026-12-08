@@ -14,8 +14,8 @@
 ├── 🏫 Módulo educacional (planos de aula, BNCC, avaliações, calendário)
 ├── 🔧 OpenVINO opcional (inferência local Intel)
 ├── 🔢 BitNet (LLM 1-bit ultra-eficiente em CPU)
-├── 🧪 802 testes — suíte completa
-├── 📡 53+ endpoints REST
+├── 🧪 Suíte de testes completa (pytest)
+├── 📡 61 endpoints REST
 └── 🐳 13 serviços Docker orquestrados
 ```
 
@@ -79,11 +79,10 @@ validadas antes de serem anunciadas como disponíveis.
 
 | Repositório | Responsabilidade |
 | --- | --- |
-| [historiaia-copilot](https://github.com/flavioptu2007-svg/historiaia-copilot) | Experiência do professor: solicitar, revisar e utilizar materiais de História. |
 | [IA-Lab-Monolito](https://github.com/flavioptu2007-svg/IA-Lab-Monolito) | Serviços reutilizáveis de IA, provedores, áudio e RAG. |
 | [portal-projetos](https://github.com/flavioptu2007-svg/portal-projetos) | Acesso às atividades e jogos educacionais; já possui cliente da API IA-Lab. |
-| [historiaia-platform](https://github.com/flavioptu2007-svg/historiaia-platform) | Ambiente de infraestrutura e experimentação com inferência local. |
-| [IA-Lab-Enterprise](https://github.com/flavioptu2007-svg/IA-Lab-Enterprise) | Base a inventariar antes de decidir migração ou arquivamento. |
+
+> **Nota (07/12/2026):** os repositórios `historiaia-copilot`, `historiaia-platform` e `IA-Lab-Enterprise` existem nesta conta, mas são privados — por isso os links retornam 404 para quem não tem acesso. As linhas foram removidas até que sejam tornados públicos. (Corrige a nota de 04/12/2026, que os tratava como inexistentes.)
 
 Novas funcionalidades pedagógicas devem priorizar o Copilot; capacidades genéricas
 de IA devem priorizar o Monolito. A comunicação entre aplicações deve usar contratos
@@ -106,7 +105,7 @@ FastAPI(lifespan=lifespan)
     │   └─ logger.info()    — Log de inicialização    │
     │                                                 │
     ├── Aplicação rodando (yield)                     │
-    │   • 58+ endpoints REST                          │
+    │   • 61 endpoints REST                           │
     │   • 8 providers de IA                           │
     │   • SSE streaming, áudio, RAG, educação         │
     │                                                 │
@@ -456,6 +455,8 @@ em `~/drive-audit/estado-*.md`.
 | Método | Endpoint | Descrição |
 |--------|----------|-----------|
 | `GET` | `/api/health` | Health check (Qdrant, Ollama) |
+| `GET` | `/api/health/live` | Health check (liveness — só verifica se o processo responde) |
+| `GET` | `/api/health/ready` | Health check (readiness — verifica as dependências externas) |
 | `GET` | `/api/providers` | Listar providers configurados |
 | `GET` | `/api/agents` | Listar agentes especializados |
 | `POST` | `/api/chat` | Chat com IA (roteamento inteligente) |
@@ -526,6 +527,17 @@ em `~/drive-audit/estado-*.md`.
 | `GET` | `/api/v2/education/calendar` | Listar eventos |
 | `DELETE` | `/api/v2/education/calendar/{id}` | Remover evento |
 
+### v2 — Education — Geração de materiais
+
+| Método | Endpoint | Descrição |
+|--------|----------|-----------|
+| `POST` | `/api/v2/education/generate` | Gerar material educacional |
+| `GET` | `/api/v2/education/materials` | Listar materiais gerados |
+| `POST` | `/api/v2/education/materials/{kind}/{material_id}/review` | Revisar material |
+| `GET` | `/api/v2/education/tools` | Listar ferramentas de geração |
+| `GET` | `/api/v2/education/materials/presentation/{material_id}/checks` | Verificações de qualidade da apresentação |
+| `GET` | `/api/v2/education/materials/presentation/{material_id}/export/{file_format}` | Exportar apresentação (html ou pptx) |
+
 ---
 
 ## Testes
@@ -539,7 +551,7 @@ python3 -m pytest tests/test_openvino_module.py -v
 python3 -m pytest tests/test_education_module.py -v
 python3 -m pytest tests/test_bitnet_provider.py -v
 python3 -m pytest tests/test_api_v2_chat.py -v
-python3 -m pytest tests/test_e2e_monolito.py -v  # Testes E2E cobrindo 57+ rotas
+python3 -m pytest tests/test_e2e_monolito.py -v  # Testes E2E das principais rotas
 
 # Com cobertura
 python3 -m pytest tests/ --cov=ai,api,src --cov-report=term-missing
@@ -548,7 +560,9 @@ python3 -m pytest tests/ --cov=ai,api,src --cov-report=term-missing
 docker compose --profile test up
 ```
 
-### Suíte atual: **818 testes** no monólito (`pytest tests/ --collect-only`)
+### Suíte atual: confira a contagem com `pytest tests/ --collect-only`
+
+> **Nota (04/12/2026):** a coleta mediu 857 testes neste ambiente (dependências principais instaladas); a contagem varia com as dependências opcionais instaladas, por isso o número exato não é fixado aqui. Os valores anteriores (802 e 818) estavam desatualizados.
 
 O repositório tem mais de um projeto; a matriz que roda tudo num comando só é
 [`scripts/test_all.sh`](scripts/test_all.sh):
@@ -559,8 +573,7 @@ O repositório tem mais de um projeto; a matriz que roda tudo num comando só é
 ./scripts/test_all.sh --only monolito  # pytest, ruff, mypy, shellcheck e bats
 ```
 
-As suítes também rodam juntas num único processo (926 testes com as de
-LeituraIA e do painel):
+As suítes também rodam juntas num único processo (monolito, LeituraIA e painel):
 
 ```bash
 python3 -m pytest tests/ Projetos/leituraia Projetos/web/api/tests
