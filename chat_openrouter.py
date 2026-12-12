@@ -28,7 +28,8 @@ import os
 import sys
 import urllib.request
 
-DEFAULT_MODEL = os.environ.get("OPENROUTER_DEFAULT_MODEL", "openrouter/free")
+FREE_FALLBACK = "openrouter/free"
+DEFAULT_MODEL = os.environ.get("OPENROUTER_DEFAULT_MODEL", FREE_FALLBACK)
 
 # Código de saída reservado para falha de cobrança/cota sem alternativa gratuita
 EXIT_BILLING = 3
@@ -177,27 +178,21 @@ def stream_chat(api_key: str, model: str, messages: list[dict], *, _retried: boo
     full_response = ""
     try:
         with urllib.request.urlopen(req, timeout=120) as resp:
-            buffer = ""
-            while True:
-                chunk = resp.read(1)
-                if not chunk:
+            for raw_line in resp:
+                line = raw_line.decode("utf-8").strip()
+                if line == "data: [DONE]":
                     break
-                buffer += chunk.decode()
-                while "\n" in buffer:
-                    line, buffer = buffer.split("\n", 1)
-                    line = line.strip()
-                    if not line or line == "data: [DONE]":
-                        continue
-                    if line.startswith("data: "):
-                        try:
-                            obj = json.loads(line[6:])
-                            delta = obj["choices"][0].get("delta", {})
-                            content = delta.get("content", "")
-                            if content:
-                                print(content, end="", flush=True)
-                                full_response += content
-                        except (json.JSONDecodeError, KeyError, IndexError):
-                            pass
+                if not line.startswith("data: "):
+                    continue
+                try:
+                    obj = json.loads(line[6:])
+                    delta = obj["choices"][0].get("delta", {})
+                    content = delta.get("content", "")
+                    if content:
+                        print(content, end="", flush=True)
+                        full_response += content
+                except (json.JSONDecodeError, KeyError, IndexError):
+                    continue
     except urllib.error.HTTPError as e:
         error_body = e.read().decode() if e.readable() else ""
         try:
@@ -208,9 +203,9 @@ def stream_chat(api_key: str, model: str, messages: list[dict], *, _retried: boo
 
         if e.code in BILLING_STATUS_CODES:
             billing_hint(model, e.code)
-            if not _retried and model != DEFAULT_MODEL:
-                print(f"\n🔁 Tentando o modelo gratuito {DEFAULT_MODEL}...\n")
-                return stream_chat(api_key, DEFAULT_MODEL, messages, _retried=True)
+            if not _retried and model != FREE_FALLBACK:
+                print(f"\n🔁 Tentando o modelo gratuito {FREE_FALLBACK}...\n")
+                return stream_chat(api_key, FREE_FALLBACK, messages, _retried=True)
             print(f"   Detalhe do provedor: {msg}")
             raise BillingError(e.code, model, str(msg)) from e
 
