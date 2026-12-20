@@ -99,16 +99,16 @@ check_dependencies() {
 }
 
 sink_exists() {
-    pactl list sinks short 2>/dev/null | grep -q "$NULL_SINK_NAME"
+    pactl list sinks short 2>/dev/null | grep "$NULL_SINK_NAME" >/dev/null
 }
 
 source_exists() {
-    pactl list sources short 2>/dev/null | grep -q "$NULL_SINK_NAME"
+    pactl list sources short 2>/dev/null | grep "$NULL_SINK_NAME" >/dev/null
 }
 
 module_exists() {
     local name="$1"
-    pactl list modules short 2>/dev/null | grep -qi "$name"
+    pactl list modules short 2>/dev/null | grep -i "$name" >/dev/null
 }
 
 get_sink_index() {

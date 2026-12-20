@@ -89,7 +89,7 @@ cmd_build() {
   echo "Preparando build context limpo em /tmp/ia-lab-build ..."
   rm -rf /tmp/ia-lab-build && mkdir -p /tmp/ia-lab-build
   cp pyproject.toml requirements.txt Dockerfile.cloudrun /tmp/ia-lab-build/
-  for d in ai api web src leituraia Aplicativo_Coraci; do cp -r "$d" /tmp/ia-lab-build/; done
+  for d in ai api web src leituraia Aplicativo_Coraci; do cp -R "$d" /tmp/ia-lab-build/; done
   find /tmp/ia-lab-build \( -name '__pycache__' -o -name '*.pyc' -o -name 'node_modules' -o -name '.venv' \) -exec rm -rf {} + 2>/dev/null || true
   echo "Contexto: $(du -sh /tmp/ia-lab-build 2>/dev/null | awk '{print $1}')"
   echo "Build em andamento (pode levar ~5-10 min)..."

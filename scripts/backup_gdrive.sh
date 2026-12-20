@@ -98,7 +98,7 @@ if ! command -v rclone >/dev/null 2>&1; then
   erro "rclone não encontrado. Instale com: sudo apt install rclone"
   exit 1
 fi
-if ! rclone listremotes 2>/dev/null | grep -q '^gdrive:'; then
+if ! rclone listremotes 2>/dev/null | grep '^gdrive:' >/dev/null; then
   erro "Remote 'gdrive:' não configurado. Rode: rclone config"
   exit 1
 fi

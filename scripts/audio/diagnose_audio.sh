@@ -350,7 +350,7 @@ diagnose_virtual_mic() {
     report "## 🎛️ 6. Microfone Virtual"
     report ""
 
-    if pactl list sinks short 2>/dev/null | grep -qi "ia-lab-mic\|virtual\|null"; then
+    if pactl list sinks short 2>/dev/null | grep -i "ia-lab-mic\|virtual\|null" >/dev/null; then
         report "**Status:** ✅ Configurado"
         report ""
         report "\`\`\`"
@@ -443,7 +443,7 @@ generate_summary() {
     fi
 
     # 2. Microfone virtual
-    if pactl list sinks short 2>/dev/null | grep -qi "ia-lab-mic"; then
+    if pactl list sinks short 2>/dev/null | grep -i "ia-lab-mic" >/dev/null; then
         report "  ✅ Microfone virtual: configurado"
     else
         report "  ⚠️ Microfone virtual: não configurado"
@@ -513,7 +513,7 @@ generate_summary() {
         report "     \`\`\`"
     fi
 
-    if ! pactl list sinks short 2>/dev/null | grep -qi "ia-lab-mic"; then
+    if ! pactl list sinks short 2>/dev/null | grep -i "ia-lab-mic" >/dev/null; then
         report "  1. **Criar microfone virtual para apps de IA:**"
         report "     \`\`\`bash"
         report "     ./scripts/audio/setup_microfone_virtual.sh --apply"

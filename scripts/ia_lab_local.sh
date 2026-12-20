@@ -72,7 +72,7 @@ detect_python() {
 
 porta_em_uso() {
     local porta="$1"
-    ss -ltn 2>/dev/null | awk '{print $4}' | grep -qE "[:.]${porta}$"
+    ss -ltn 2>/dev/null | awk '{print $4}' | grep -E "[:.]${porta}$" >/dev/null
 }
 
 health_api() {
@@ -109,7 +109,7 @@ pid_vivo() {
     [[ "$pid" =~ ^[0-9]+$ ]] || return 1
     kill -0 "$pid" 2>/dev/null || return 1
     # Confere a linha de comando para não matar um PID reciclado.
-    tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null | grep -q "$padrao"
+    tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null | grep "$padrao" >/dev/null
 }
 
 # ── check ────────────────────────────────────────────────────────────────────
